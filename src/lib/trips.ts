@@ -44,6 +44,9 @@ export type Trip = {
   link: string | null;
   plan_id: number | null; // first itinerary linked to this trip, if any
   expense_total: number; // satang, sum of the trip's expenses
+  vote_from: string | null; // "YYYY-MM": months being voted on (see lib/votes), null until someone sets them
+  vote_to: string | null;
+  vote_days: number | null; // how many days the trip should be
   created_at: string;
   updated_at: string;
 };

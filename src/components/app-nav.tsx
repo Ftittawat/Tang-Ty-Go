@@ -9,7 +9,7 @@ import { BanknoteIcon, BoardIcon, ChevronLeftIcon, GearIcon, MapIcon } from "@/c
 import { iconBtn, Logo, pageCls } from "@/components/ui";
 
 const ALL_TABS = [
-  { href: "/", label: "บอร์ด", icon: BoardIcon, match: (p: string) => p === "/", feature: null },
+  { href: "/", label: "บอร์ด", icon: BoardIcon, match: (p: string) => p === "/" || /^\/trips\/[^/]+\/vote$/.test(p), feature: null },
   { href: "/plans", label: "แผนเที่ยว", icon: MapIcon, match: (p: string) => p.startsWith("/plans"), feature: "plans" },
   // A trip's own bill lives at /trips/[id]/expenses.
   { href: "/expenses", label: "หารบิล", icon: BanknoteIcon, match: (p: string) => p === "/expenses" || /^\/trips\/[^/]+\/expenses$/.test(p), feature: "expenses" },

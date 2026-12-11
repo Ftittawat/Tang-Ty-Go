@@ -36,6 +36,12 @@ export const FEATURES = {
     default: true,
     scope: "board",
   },
+  date_vote: {
+    label: "โหวตวันไปทริป",
+    description: "ให้คนที่ไปเลือกช่วงเวลาที่ว่าง แล้วหาวันที่ตรงกัน สำหรับทริปที่ยังไม่มีวันแน่นอน",
+    default: true,
+    scope: "board",
+  },
   calendar_export: {
     label: "Add to Calendar",
     description: "ปุ่มเพิ่มทริปลงใน Google Calendar บนการ์ดทริป",

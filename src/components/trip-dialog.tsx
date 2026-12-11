@@ -6,7 +6,7 @@ import { removeTrip, saveTrip } from "@/app/actions";
 import { openPlanForTrip } from "@/app/plan-actions";
 import Link from "next/link";
 import { useFeatures } from "@/components/features";
-import { BanknoteIcon, CalendarIcon, ChevronRightIcon, MapIcon, XMarkIcon } from "@/components/icons";
+import { BanknoteIcon, CalendarIcon, ChevronRightIcon, MapIcon, PeopleIcon, XMarkIcon } from "@/components/icons";
 import { closeBtn, dangerBtn, ghostBtn, inputCls, labelCls, MemberChip, pageWideDialogCls, primaryBtn } from "@/components/ui";
 import { formatBaht } from "@/lib/expenses";
 import { be, CATEGORIES, MONTHS_TH_FULL, STATUSES, type Member, type Status, type Trip } from "@/lib/trips";
@@ -191,6 +191,23 @@ export function TripDialog({
                   options={[{ value: "", label: "— ปี —" }, ...[...years].sort().map((y) => ({ value: String(y), label: `${be(y)} (${y})` }))]}
                 />
               </div>
+              {features.date_vote && !start && (trip ? (
+                <Link
+                  href={`/trips/${trip.id}/vote`}
+                  className="mt-3 flex items-center gap-3 rounded-2xl bg-white px-3.5 py-3 text-sm ring-1 ring-black/[0.06] transition hover:shadow-card"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#5856d6] text-white">
+                    <PeopleIcon className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">โหวตวันไป</span>
+                    <span className="block text-xs text-slate-500">ให้คนที่ไปเลือกช่วงที่ว่าง แล้วหาวันที่ตรงกัน (ถ้าแก้รายชื่อคนไป ให้กดบันทึกก่อน)</span>
+                  </span>
+                  <ChevronRightIcon className="size-4 shrink-0 text-slate-400" />
+                </Link>
+              ) : (
+                <p className="mt-3 text-xs text-slate-500">ยังไม่รู้วัน? เพิ่มทริปก่อน แล้วเปิดการ์ดอีกครั้งเพื่อโหวตวันไปกับเพื่อนได้</p>
+              ))}
             </div>
           </div>
 

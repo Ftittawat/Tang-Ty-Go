@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { DateRange, VotePeriod, Votes } from "@/lib/votes";
 import { settle, splitPool, type BillSummary, type Expense } from "@/lib/expenses";
 import { isRole, sortKey, type Board, type Member, type Role, type Status, type Trip } from "@/lib/trips";
 
@@ -108,6 +109,15 @@ export function db(): Database.Database {
       member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
       PRIMARY KEY (trip_id, member_id)
     );
+    -- Days each person could go, while the trip has no date yet.
+    CREATE TABLE IF NOT EXISTS trip_votes (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      trip_id    INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      member_id  INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+      start_date TEXT NOT NULL,
+      end_date   TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS trip_votes_trip ON trip_votes(trip_id, member_id);
     -- Back office: only switches that differ from the defaults in lib/features.ts are stored.
     CREATE TABLE IF NOT EXISTS feature_flags (
       key        TEXT PRIMARY KEY,
@@ -159,6 +169,11 @@ export function db(): Database.Database {
     d.exec("ALTER TABLE expenses ADD COLUMN created_by INTEGER REFERENCES members(id) ON DELETE SET NULL");
   }
   if (!expenseCols.includes("cleared")) d.exec("ALTER TABLE expenses ADD COLUMN cleared INTEGER NOT NULL DEFAULT 0");
+  // v6: the rough period people vote on for a trip's dates.
+  const tripCols = (d.prepare("PRAGMA table_info(trips)").all() as { name: string }[]).map((c) => c.name);
+  if (!tripCols.includes("vote_from")) {
+    d.exec("ALTER TABLE trips ADD COLUMN vote_from TEXT; ALTER TABLE trips ADD COLUMN vote_to TEXT; ALTER TABLE trips ADD COLUMN vote_days INTEGER;");
+  }
   d.exec(`
     CREATE INDEX IF NOT EXISTS trips_board ON trips(board_id);
     CREATE INDEX IF NOT EXISTS plans_board ON plans(board_id);
@@ -417,7 +432,7 @@ export function deleteMember(id: number) {
 
 // ---------- trips ----------
 
-export type TripInput = Omit<Trip, "id" | "plan_id" | "created_at" | "updated_at" | "expense_total">;
+export type TripInput = Omit<Trip, "id" | "plan_id" | "created_at" | "updated_at" | "expense_total" | "vote_from" | "vote_to" | "vote_days">;
 
 const COLUMNS = [
   "title", "description", "status", "category", "location", "start_date", "end_date",
@@ -487,6 +502,39 @@ export function setTripStatus(id: number, status: Status) {
 
 export function deleteTrip(id: number) {
   db().prepare("DELETE FROM trips WHERE id = ?").run(id);
+}
+
+// ---------- date votes ----------
+
+export function listVotes(tripId: number): Votes {
+  const rows = db()
+    .prepare("SELECT member_id, start_date, end_date FROM trip_votes WHERE trip_id = ? ORDER BY start_date")
+    .all(tripId) as { member_id: number; start_date: string; end_date: string }[];
+  const votes: Votes = {};
+  for (const r of rows) (votes[r.member_id] ??= []).push({ start: r.start_date, end: r.end_date });
+  return votes;
+}
+
+/** Replaces everything this person picked for the trip. */
+export function setVotes(tripId: number, memberId: number, ranges: DateRange[]) {
+  const d = db();
+  d.transaction(() => {
+    d.prepare("DELETE FROM trip_votes WHERE trip_id = ? AND member_id = ?").run(tripId, memberId);
+    const ins = d.prepare("INSERT INTO trip_votes (trip_id, member_id, start_date, end_date) VALUES (?, ?, ?, ?)");
+    for (const r of ranges) ins.run(tripId, memberId, r.start, r.end);
+  })();
+}
+
+export function setVotePeriod(tripId: number, p: VotePeriod) {
+  db().prepare("UPDATE trips SET vote_from = ?, vote_to = ?, vote_days = ? WHERE id = ?").run(p.from, p.to, p.days, tripId);
+}
+
+export function addParticipant(tripId: number, memberId: number) {
+  db().prepare("INSERT OR IGNORE INTO trip_members (trip_id, member_id) VALUES (?, ?)").run(tripId, memberId);
+}
+
+export function setTripDates(tripId: number, start: string, end: string) {
+  db().prepare(`UPDATE trips SET start_date = ?, end_date = ?, updated_at = ${NOW} WHERE id = ?`).run(start, end, tripId);
 }
 
 // ---------- expenses ----------
