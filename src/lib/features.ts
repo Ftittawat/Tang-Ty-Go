@@ -26,7 +26,7 @@ export const FEATURES = {
   },
   expenses: {
     label: "ค่าใช้จ่าย / หารบิล",
-    description: "หน้าจดค่าใช้จ่ายของทริป และคิดว่าใครต้องโอนให้ใคร",
+    description: "แท็บหารบิล หน้าจดค่าใช้จ่ายของทริป และคิดว่าใครต้องโอนให้ใคร",
     default: true,
     scope: "board",
   },

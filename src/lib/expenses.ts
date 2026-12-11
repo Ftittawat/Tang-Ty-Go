@@ -52,6 +52,16 @@ export function splitAmount(amount: number, sharers: number[]): Map<number, numb
   return out;
 }
 
+/**
+ * Who "หารเท่าทุกคน" means: the trip's people, or the whole gang while nobody is picked yet.
+ * `memberIds` = everyone on the board (people removed from it don't count).
+ */
+export function splitPool(participantIds: number[], memberIds: number[]) {
+  const known = new Set(memberIds);
+  const goers = participantIds.filter((id) => known.has(id));
+  return goers.length ? goers : memberIds;
+}
+
 export type Balance = {
   member_id: number;
   paid: number; // จ่ายไปแล้ว
@@ -65,6 +75,16 @@ export type Settlement = {
   /** Expenses nobody is splitting (or with no payer) — they can't be settled until fixed. */
   unsplit: number[];
   transfers: { from: number; to: number; amount: number }[];
+};
+
+/** One card on /expenses: a trip that has at least one expense. */
+export type BillSummary = {
+  trip_id: number;
+  total: number; // satang
+  expense_count: number;
+  people_count: number; // everyone in the split pool, plus anyone else who paid or split
+  pending_count: number; // still have to pay / get money back, not ticked "เคลียร์แล้ว"
+  unsplit_count: number; // no payer or nobody splitting
 };
 
 export function settle(expenses: Expense[], pool: number[]): Settlement {

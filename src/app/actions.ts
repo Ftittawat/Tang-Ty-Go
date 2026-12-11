@@ -199,6 +199,7 @@ const expensesPath = (tripId: number) => `/trips/${tripId}/expenses`;
 
 function revalidateExpenses(tripId: number) {
   revalidatePath(expensesPath(tripId));
+  revalidatePath("/expenses");
   revalidatePath("/"); // card shows the trip total
 }
 
@@ -268,4 +269,5 @@ export async function setSettled(tripId: number, memberId: number, settled: bool
   if (!store.getTrip(tripId, board.id) || knownMembers(board.id, [memberId]).length === 0) return;
   store.setSettled(tripId, memberId, settled);
   revalidatePath(expensesPath(tripId));
+  revalidatePath("/expenses");
 }

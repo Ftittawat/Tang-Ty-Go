@@ -6,7 +6,7 @@ import { AppHeader, PageTitle } from "@/components/app-nav";
 import { CheckIcon, CopyIcon, ExclamationIcon, PlusIcon } from "@/components/icons";
 import { ExpenseDialog } from "@/components/expense-dialog";
 import { Avatar, ghostBtn, pageCls, primaryBtn, surfaceCls } from "@/components/ui";
-import { formatBaht, settle, sharersOf, splitAmount, type Balance, type Expense } from "@/lib/expenses";
+import { formatBaht, settle, sharersOf, splitAmount, splitPool, type Balance, type Expense } from "@/lib/expenses";
 import { categoryOf, formatDateRange, type Member, type Trip } from "@/lib/trips";
 
 type DialogState = { expense: Expense | null; n: number } | null;
@@ -37,11 +37,7 @@ export function ExpensesBoard({
   const names = useMemo(() => new Map(members.map((m) => [m.id, m.name])), [members]);
   const nameOf = (id: number | null) => (id === null ? undefined : names.get(id));
 
-  // "หารเท่าทุกคน" = the trip's people; a trip with nobody picked yet falls back to the whole gang.
-  const pool = useMemo(() => {
-    const goers = trip.participant_ids.filter((id) => names.has(id));
-    return goers.length ? goers : members.map((m) => m.id);
-  }, [trip.participant_ids, members, names]);
+  const pool = useMemo(() => splitPool(trip.participant_ids, members.map((m) => m.id)), [trip.participant_ids, members]);
 
   // Columns: the pool plus anyone who paid or was ticked on some row (e.g. later removed from the trip).
   const columns = useMemo(() => {
@@ -116,7 +112,7 @@ export function ExpensesBoard({
 
       <main className={`${pageCls} space-y-5 py-5`}>
         <PageTitle
-          back={{ href: "/", label: "บอร์ด" }}
+          back={{ href: "/expenses", label: "หารบิล" }}
           title={<><span aria-hidden>{cat.emoji}</span> {trip.title}</>}
           subtitle={`ค่าใช้จ่าย / หารบิล${dates ? ` · ${dates}` : ""}`}
           actions={

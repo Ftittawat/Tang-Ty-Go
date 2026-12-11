@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { Expense } from "@/lib/expenses";
+import { settle, splitPool, type BillSummary, type Expense } from "@/lib/expenses";
 import { isRole, sortKey, type Board, type Member, type Role, type Status, type Trip } from "@/lib/trips";
 
 export const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
@@ -496,6 +496,28 @@ export function listExpenses(tripId: number): Expense[] {
     `)
     .all(tripId) as (Omit<Expense, "share_ids" | "split_all"> & { share_ids: string; split_all: number })[];
   return rows.map((r) => ({ ...r, split_all: !!r.split_all, share_ids: JSON.parse(r.share_ids) as number[] }));
+}
+
+/** Every trip with expenses, the ones still to be settled first (otherwise in the order of `trips`). */
+export function listBills(boardId: number, trips: Trip[]): BillSummary[] {
+  const memberIds = listMembers(boardId).map((m) => m.id);
+  const isOpen = (b: BillSummary) => b.pending_count > 0 || b.unsplit_count > 0;
+  return trips
+    .flatMap((t) => {
+      const expenses = listExpenses(t.id);
+      if (expenses.length === 0) return [];
+      const { total, balances, unsplit } = settle(expenses, splitPool(t.participant_ids, memberIds));
+      const settled = new Set(listSettled(t.id));
+      return [{
+        trip_id: t.id,
+        total,
+        expense_count: expenses.length,
+        people_count: balances.length,
+        pending_count: balances.filter((b) => b.net !== 0 && !settled.has(b.member_id)).length,
+        unsplit_count: unsplit.length,
+      }];
+    })
+    .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)));
 }
 
 export function getExpense(id: number) {

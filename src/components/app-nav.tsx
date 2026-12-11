@@ -5,12 +5,14 @@ import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnnouncementList } from "@/components/announcements";
 import { useFeatures } from "@/components/features";
-import { BoardIcon, ChevronLeftIcon, GearIcon, MapIcon } from "@/components/icons";
+import { BanknoteIcon, BoardIcon, ChevronLeftIcon, GearIcon, MapIcon } from "@/components/icons";
 import { iconBtn, Logo, pageCls } from "@/components/ui";
 
 const ALL_TABS = [
   { href: "/", label: "บอร์ด", icon: BoardIcon, match: (p: string) => p === "/", feature: null },
   { href: "/plans", label: "แผนเที่ยว", icon: MapIcon, match: (p: string) => p.startsWith("/plans"), feature: "plans" },
+  // A trip's own bill lives at /trips/[id]/expenses.
+  { href: "/expenses", label: "หารบิล", icon: BanknoteIcon, match: (p: string) => p === "/expenses" || /^\/trips\/[^/]+\/expenses$/.test(p), feature: "expenses" },
 ] as const;
 
 type Pill = { left: number; width: number };
@@ -72,6 +74,10 @@ export function AppNav() {
     }
     p.style.opacity = "1";
     place(el.offsetLeft, el.offsetWidth);
+    // Tabs change width at the `sm` breakpoint (e.g. turning a phone): keep the pill on its tab.
+    const onResize = () => jump(el.offsetLeft, el.offsetWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, [idx]);
 
   return (
@@ -103,7 +109,8 @@ export function AppNav() {
               }`}
             >
               <t.icon className="size-4" />
-              {t.label}
+              {/* Phones only have room for the open tab's label; the others stay readable to screen readers. */}
+              <span className={active ? "" : "max-sm:sr-only"}>{t.label}</span>
             </Link>
           );
         })}
