@@ -61,6 +61,16 @@ select {
   cursor: pointer;
 }
 
+/* Touch screens use 16px fields (see fieldCls); two dates side by side need the room back. */
+@media (pointer: coarse) {
+  input:is([type="date"], [type="time"], [type="datetime-local"]) {
+    padding-inline: 0.5rem;
+  }
+  input::-webkit-calendar-picker-indicator {
+    margin-inline-start: 0;
+  }
+}
+
 dialog::backdrop {
   background: rgb(0 0 0 / 0.28);
   backdrop-filter: blur(6px);

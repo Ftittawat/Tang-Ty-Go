@@ -154,6 +154,10 @@ export const ExclamationIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const EllipsisIcon = (p: IconProps) => (
+  <Icon {...p}><path strokeWidth={2.6} d="M5.5 12h.01M12 12h.01M18.5 12h.01" /></Icon>
+);
+
 export const GearIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />

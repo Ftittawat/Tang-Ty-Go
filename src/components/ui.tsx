@@ -10,8 +10,9 @@ export const pageWideDialogCls = "lg:w-[calc(100%-3rem)] lg:max-w-[calc(1400px-3
 /** White rounded surface used for cards and page sections. */
 export const surfaceCls = "rounded-3xl bg-white shadow-card ring-1 ring-black/[0.04]";
 
+/** 16px on touch screens: iOS zooms the page in when a smaller field gets focus. */
 export const fieldCls =
-  "rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/15 disabled:bg-slate-50";
+  "min-w-0 rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm pointer-coarse:text-base outline-none transition placeholder:text-slate-400 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/15 disabled:bg-slate-50";
 
 export const inputCls = `${fieldCls} w-full`;
 

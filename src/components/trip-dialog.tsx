@@ -245,7 +245,7 @@ export function TripDialog({
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">ค่าใช้จ่าย / หารบิล</span>
                   <span className="block text-xs text-slate-500">
-                    {trip.expense_total > 0 ? `รวม ฿${formatBaht(trip.expense_total)} — ดูว่าใครต้องจ่ายเท่าไหร่` : "จดบิลที่จ่ายไป แล้วให้ระบบคิดว่าใครต้องโอนให้ใคร"}
+                    {trip.expense_total > 0 ? `รวม ฿${formatBaht(trip.expense_total)} ดูว่าใครต้องจ่ายเท่าไหร่` : "จดบิลที่จ่ายไป แล้วให้ระบบคิดว่าใครต้องโอนให้ใคร"}
                   </span>
                 </span>
                 <ChevronRightIcon className="size-4 shrink-0 text-slate-400" />

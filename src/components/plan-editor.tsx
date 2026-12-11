@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { deleteItem, deletePlan, moveItem } from "@/app/plan-actions";
 import { AppHeader, PageTitle } from "@/components/app-nav";
-import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, ChevronRightIcon, ClockIcon, MapPinIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, ChevronRightIcon, ClockIcon, EllipsisIcon, MapPinIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { Modal } from "@/components/modal";
 import { PlanForm } from "@/components/plan-form";
 import { PlanItemForm, type ItemDraft } from "@/components/plan-item-form";
@@ -26,6 +26,11 @@ function Time({ min, className = "" }: { min: number | null; className?: string 
   );
 }
 
+/**
+ * Move / edit / delete for one row; goes right after the row's content in a `relative` flex-wrap container.
+ * Wide screens show the buttons beside the content on hover (always on touch). Phones get a "⋯"
+ * that unfolds them full-width underneath, so the timeline stays short and the targets big.
+ */
 function ItemActions({
   item, isFirst, isLast, onEdit,
 }: {
@@ -35,28 +40,54 @@ function ItemActions({
   onEdit: () => void;
 }) {
   const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
   const label = item.kind === "travel" ? "การเดินทางนี้" : `“${item.title}”`;
-  const btn = "flex size-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30";
+  const btn = "flex h-10 flex-1 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 sm:size-7 sm:flex-none sm:text-slate-400 sm:pointer-coarse:size-9";
+  const icon = "size-[18px] sm:size-3.5";
   return (
-    <div
-      className={`order-last -mb-1 ml-auto flex shrink-0 items-center sm:order-none sm:mb-0 sm:opacity-0 sm:transition sm:group-hover:opacity-100 sm:focus-within:opacity-100 ${
-        pending ? "opacity-50" : ""
-      }`}
-    >
-      <button type="button" className={btn} disabled={isFirst || pending} onClick={() => start(() => moveItem(item.id, -1))} aria-label="เลื่อนขึ้น" title="เลื่อนขึ้น"><ArrowUpIcon className="size-3.5" /></button>
-      <button type="button" className={btn} disabled={isLast || pending} onClick={() => start(() => moveItem(item.id, 1))} aria-label="เลื่อนลง" title="เลื่อนลง"><ArrowDownIcon className="size-3.5" /></button>
-      <button type="button" className={btn} onClick={onEdit} aria-label="แก้ไข" title="แก้ไข"><PencilIcon className="size-3.5" /></button>
+    <>
       <button
         type="button"
-        className={`${btn} hover:bg-[#ff3b30]/10 hover:text-[#ff3b30]`}
-        disabled={pending}
-        onClick={() => confirm(`ลบ${label}?`) && start(() => deleteItem(item.id))}
-        aria-label="ลบ"
-        title="ลบ"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`จัดการ${label}`}
+        className={`absolute top-1 right-1.5 flex size-9 items-center justify-center rounded-full transition sm:hidden ${open ? "bg-slate-100 text-slate-700" : "text-slate-400"}`}
       >
-        <TrashIcon className="size-3.5" />
+        <EllipsisIcon className="size-5" />
       </button>
-    </div>
+      <div
+        className={`${open ? "max-sm:flex" : "max-sm:hidden"} shrink-0 items-center max-sm:mt-2.5 max-sm:basis-full max-sm:border-t max-sm:border-black/[0.06] max-sm:pt-1.5 sm:flex sm:opacity-0 sm:transition sm:group-hover:opacity-100 sm:focus-within:opacity-100 sm:pointer-coarse:opacity-100 ${
+          pending ? "opacity-50" : ""
+        }`}
+      >
+        <button type="button" className={btn} disabled={isFirst || pending} onClick={() => start(() => moveItem(item.id, -1))} aria-label="เลื่อนขึ้น" title="เลื่อนขึ้น"><ArrowUpIcon className={icon} /></button>
+        <button type="button" className={btn} disabled={isLast || pending} onClick={() => start(() => moveItem(item.id, 1))} aria-label="เลื่อนลง" title="เลื่อนลง"><ArrowDownIcon className={icon} /></button>
+        <button type="button" className={btn} onClick={onEdit} aria-label="แก้ไข" title="แก้ไข"><PencilIcon className={icon} /></button>
+        <button
+          type="button"
+          className={`${btn} hover:bg-[#ff3b30]/10 hover:text-[#ff3b30]`}
+          disabled={pending}
+          onClick={() => confirm(`ลบ${label}?`) && start(() => deleteItem(item.id))}
+          aria-label="ลบ"
+          title="ลบ"
+        >
+          <TrashIcon className={icon} />
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Free text where pasted links can be tapped; long ones are cut to one line instead of widening the page. */
+function LinkedText({ text }: { text: string }) {
+  return text.split(/(https?:\/\/[^\s<>"]+)/).map((part, i) =>
+    i % 2 ? (
+      <a key={i} href={part} target="_blank" rel="noreferrer" title={part} className="inline-block max-w-full truncate align-bottom text-sky-600 hover:underline">
+        {part.replace(/^https?:\/\//, "")}
+      </a>
+    ) : (
+      part
+    ),
   );
 }
 
@@ -81,33 +112,33 @@ function ActivityRow({
         <span className="absolute inset-y-0 w-px bg-slate-200" />
         <span className={`relative mt-4 size-3 rounded-full ring-4 ring-[#f5f5f7] ${s.late ? "bg-[#ff3b30]" : "bg-sky-600"}`} />
       </div>
-      <div className={`mb-2 flex min-w-0 flex-1 flex-wrap items-start gap-x-2 rounded-2xl bg-white p-3.5 shadow-card ring-1 ${s.late ? "ring-[#ff3b30]/40" : "ring-black/[0.04]"}`}>
-        <ItemActions item={item} isFirst={isFirst} isLast={isLast} onEdit={onEdit} />
-        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0 sm:-order-1">
+      <div className={`relative mb-2 flex min-w-0 flex-1 flex-wrap items-start gap-x-2 rounded-2xl bg-white p-3.5 shadow-card ring-1 ${s.late ? "ring-[#ff3b30]/40" : "ring-black/[0.04]"}`}>
+        <div className="min-w-0 flex-1">
           <button type="button" onClick={onEdit} className="w-full text-left">
             {type && (
               <span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${type.tint}`}>
                 {type.emoji} {type.label}
               </span>
             )}
-            <h3 className="font-semibold leading-normal break-words">{item.title}</h3>
+            <h3 className={`font-semibold leading-normal wrap-anywhere ${type ? "" : "max-sm:pr-8"}`}>{item.title}</h3>
           </button>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
             {formatDuration(item.duration_min) && <span className="flex items-center gap-1"><ClockIcon className="size-3.5 text-slate-400" />{formatDuration(item.duration_min)}</span>}
             {s.auto && <span className="text-slate-400" title="เริ่มต่อจากรายการก่อนหน้าอัตโนมัติ">↳ ต่อเนื่อง</span>}
             {item.location && (
-              <a href={mapsUrl(item.location)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-sky-600 hover:underline">
-                <MapPinIcon className="size-3.5" />{item.location}
+              <a href={mapsUrl(item.location)} target="_blank" rel="noreferrer" className="flex min-w-0 items-start gap-1 text-sky-600 hover:underline">
+                <MapPinIcon className="mt-px size-3.5 shrink-0" /><span className="min-w-0 wrap-anywhere">{item.location}</span>
               </a>
             )}
           </div>
-          {item.details && <p className="mt-2 text-sm whitespace-pre-line text-slate-600">{item.details}</p>}
+          {item.details && <p className="mt-2 text-sm whitespace-pre-line wrap-anywhere text-slate-600"><LinkedText text={item.details} /></p>}
           {s.late > 0 && prevEnd !== null && (
             <p className="mt-2 rounded-xl bg-[#ff3b30]/10 px-2.5 py-1.5 text-xs text-[#d70015]">
               ไม่ทัน — รายการก่อนหน้าจบ {formatTime(prevEnd)} ช้าไป {formatDuration(s.late)}
             </p>
           )}
         </div>
+        <ItemActions item={item} isFirst={isFirst} isLast={isLast} onEdit={onEdit} />
       </div>
     </li>
   );
@@ -129,18 +160,18 @@ function TravelRow({
       <div className="relative flex w-4 shrink-0 justify-center">
         <span className="absolute inset-y-0 border-l-2 border-dashed border-slate-300" />
       </div>
-      <div className="mb-2 flex min-w-0 flex-1 flex-wrap items-start gap-x-2 rounded-2xl border border-dashed border-black/10 px-3.5 py-2 text-sm">
-        <button type="button" onClick={onEdit} className="min-w-0 basis-full text-left sm:flex-1 sm:basis-0">
-          <span className="font-medium text-slate-700">
+      <div className="relative mb-2 flex min-w-0 flex-1 flex-wrap items-start gap-x-2 rounded-2xl border border-dashed border-black/10 px-3.5 py-2 text-sm">
+        <button type="button" onClick={onEdit} className="min-w-0 flex-1 text-left max-sm:pr-8">
+          <span className="mr-2 font-medium text-slate-700">
             {mode.emoji} {mode.label} · {formatDuration(item.duration_min)}
           </span>
           {s.start !== null && s.end !== null && (
-            <span className="ml-2 text-xs text-slate-400">
+            <span className="inline-block text-xs text-slate-400">
               <Time min={s.start} />–<Time min={s.end} />
             </span>
           )}
-          {item.title && <span className="block text-xs text-slate-500">{item.title}</span>}
-          {item.details && <span className="block text-xs whitespace-pre-line text-slate-500">{item.details}</span>}
+          {item.title && <span className="block text-xs wrap-anywhere text-slate-500">{item.title}</span>}
+          {item.details && <span className="block text-xs whitespace-pre-line wrap-anywhere text-slate-500">{item.details}</span>}
         </button>
         <ItemActions item={item} isFirst={isFirst} isLast={isLast} onEdit={onEdit} />
       </div>
@@ -202,7 +233,7 @@ export function PlanEditor({
                 {first ? `${first}${last ? ` – ${last}` : ""}` : "ยังไม่กำหนดวัน"} · {plan.day_count} วัน
               </span>
             }
-            actions={<button onClick={() => setEditingPlan(true)} className={ghostBtn}><PencilIcon className="size-4" />แก้ไขแผน</button>}
+            actions={<button onClick={() => setEditingPlan(true)} className={`${ghostBtn} max-sm:px-2.5`} aria-label="แก้ไขแผน"><PencilIcon className="size-4" /><span className="max-sm:hidden">แก้ไขแผน</span></button>}
           />
 
           {trip && (
@@ -220,10 +251,10 @@ export function PlanEditor({
             </Link>
           )}
 
-          {plan.note && <p className="mt-3 rounded-2xl bg-[#ffcc00]/15 px-3.5 py-2.5 text-sm whitespace-pre-line text-[#7a5c00]">{plan.note}</p>}
+          {plan.note && <p className="mt-3 rounded-2xl bg-[#ffcc00]/15 px-3.5 py-2.5 text-sm whitespace-pre-line wrap-anywhere text-[#7a5c00]"><LinkedText text={plan.note} /></p>}
 
           {plan.day_count > 1 && (
-            <nav className="sticky top-[61px] z-[5] -mx-4 mt-4 flex gap-1.5 overflow-x-auto bg-[#f5f5f7]/85 px-4 py-2 backdrop-blur-xl sm:-mx-6 sm:px-6" aria-label="ไปยังวัน">
+            <nav className="sticky top-16 z-[5] -mx-4 mt-4 flex gap-1.5 overflow-x-auto bg-[#f5f5f7]/85 px-4 py-2 backdrop-blur-xl sm:-mx-6 sm:px-6" aria-label="ไปยังวัน">
               {days.map((d) => (
                 <a key={d.day} href={`#day-${d.day}`} className="shrink-0 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-black/[0.06] transition hover:text-sky-600 hover:ring-sky-600/40">
                   วันที่ {d.day}
@@ -252,7 +283,8 @@ export function PlanEditor({
                     <p className="rounded-2xl border border-dashed border-black/10 px-3 py-6 text-center text-sm text-slate-400">ยังไม่มีกำหนดการของวันนี้</p>
                   ) : (
                     <ol>
-                      {scheduled.map((s, i) => {
+                      {/* flatMap, so rows are keyed by item and keep their state (the open "⋯") when moved. */}
+                      {scheduled.flatMap((s, i) => {
                         const prev = scheduled[i - 1];
                         const prevEnd = prev?.end ?? null;
                         const rowProps = {

@@ -125,7 +125,8 @@ export function sortKey(t: Trip) {
 export const hasWhen = (t: Trip) => !!(t.start_date || t.target_year || t.target_month);
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const localISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** A local date as "YYYY-MM-DD". */
+export const localISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /** Last day the trip could still be happening ("YYYY-MM-DD"), or null if open-ended (month without year). */
 function lastDay(t: Trip) {
