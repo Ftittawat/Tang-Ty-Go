@@ -82,7 +82,7 @@ export function AppNav() {
 
   return (
     <div className="flex items-center gap-3">
-      <Link href="/" aria-label="Tang-Ty Go — หน้าแรก" className="flex shrink-0 items-center gap-2.5">
+      <Link href="/" aria-label="Tang-Ty Go — หน้าแรก" className="flex shrink-0 items-center gap-2.5 max-[339px]:hidden">
         <Logo className="size-9 shadow-card" />
         <span className="hidden text-[15px] font-semibold tracking-tight lg:inline">Tang-Ty Go</span>
       </Link>
@@ -104,7 +104,7 @@ export function AppNav() {
               href={t.href}
               onClick={() => setClicked({ idx: i, from: pathname })}
               aria-current={i === routeIdx ? "page" : undefined}
-              className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors duration-300 ${
+              className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors max-[374px]:px-2.5 duration-300 ${
                 active ? "text-slate-900" : "text-slate-500 hover:text-slate-900"
               }`}
             >
