@@ -152,6 +152,13 @@ export function db(): Database.Database {
   if (!(d.prepare("PRAGMA table_info(plan_items)").all() as { name: string }[]).some((c) => c.name === "activity_type")) {
     d.exec("ALTER TABLE plan_items ADD COLUMN activity_type TEXT");
   }
+  // v5: bills know when they were paid, who added them, and whether they're already cleared.
+  const expenseCols = (d.prepare("PRAGMA table_info(expenses)").all() as { name: string }[]).map((c) => c.name);
+  if (!expenseCols.includes("paid_on")) d.exec("ALTER TABLE expenses ADD COLUMN paid_on TEXT");
+  if (!expenseCols.includes("created_by")) {
+    d.exec("ALTER TABLE expenses ADD COLUMN created_by INTEGER REFERENCES members(id) ON DELETE SET NULL");
+  }
+  if (!expenseCols.includes("cleared")) d.exec("ALTER TABLE expenses ADD COLUMN cleared INTEGER NOT NULL DEFAULT 0");
   d.exec(`
     CREATE INDEX IF NOT EXISTS trips_board ON trips(board_id);
     CREATE INDEX IF NOT EXISTS plans_board ON plans(board_id);
@@ -484,7 +491,7 @@ export function deleteTrip(id: number) {
 
 // ---------- expenses ----------
 
-export type ExpenseInput = Pick<Expense, "title" | "amount" | "payer_id" | "split_all" | "share_ids">;
+export type ExpenseInput = Pick<Expense, "title" | "amount" | "payer_id" | "split_all" | "share_ids" | "paid_on">;
 
 export function listExpenses(tripId: number): Expense[] {
   const rows = db()
@@ -492,10 +499,10 @@ export function listExpenses(tripId: number): Expense[] {
       SELECT e.*, (SELECT json_group_array(member_id) FROM expense_shares WHERE expense_id = e.id) AS share_ids
       FROM expenses e
       WHERE e.trip_id = ?
-      ORDER BY e.created_at, e.id
+      ORDER BY COALESCE(e.paid_on, date(e.created_at)), e.id
     `)
-    .all(tripId) as (Omit<Expense, "share_ids" | "split_all"> & { share_ids: string; split_all: number })[];
-  return rows.map((r) => ({ ...r, split_all: !!r.split_all, share_ids: JSON.parse(r.share_ids) as number[] }));
+    .all(tripId) as (Omit<Expense, "share_ids" | "split_all" | "cleared"> & { share_ids: string; split_all: number; cleared: number })[];
+  return rows.map((r) => ({ ...r, split_all: !!r.split_all, cleared: !!r.cleared, share_ids: JSON.parse(r.share_ids) as number[] }));
 }
 
 /** Every trip with expenses, the ones still to be settled first (otherwise in the order of `trips`). */
@@ -535,15 +542,17 @@ const expenseRow = (input: ExpenseInput) => ({
   title: input.title,
   amount: input.amount,
   payer_id: input.payer_id,
+  paid_on: input.paid_on,
   split_all: input.split_all ? 1 : 0,
 });
 
-export function createExpense(tripId: number, input: ExpenseInput) {
+/** `createdBy` = the member (linked to the signed-in account) adding it; edits don't change it. */
+export function createExpense(tripId: number, input: ExpenseInput, createdBy: number) {
   return db().transaction(() => {
     const id = Number(
       db()
-        .prepare("INSERT INTO expenses (trip_id, title, amount, payer_id, split_all) VALUES (@trip_id, @title, @amount, @payer_id, @split_all)")
-        .run({ ...expenseRow(input), trip_id: tripId }).lastInsertRowid,
+        .prepare("INSERT INTO expenses (trip_id, title, amount, payer_id, split_all, paid_on, created_by) VALUES (@trip_id, @title, @amount, @payer_id, @split_all, @paid_on, @created_by)")
+        .run({ ...expenseRow(input), trip_id: tripId, created_by: createdBy }).lastInsertRowid,
     );
     setShares(id, input.split_all ? [] : input.share_ids);
     return id;
@@ -553,7 +562,7 @@ export function createExpense(tripId: number, input: ExpenseInput) {
 export function updateExpense(id: number, input: ExpenseInput) {
   db().transaction(() => {
     db()
-      .prepare("UPDATE expenses SET title = @title, amount = @amount, payer_id = @payer_id, split_all = @split_all WHERE id = @id")
+      .prepare("UPDATE expenses SET title = @title, amount = @amount, payer_id = @payer_id, split_all = @split_all, paid_on = @paid_on WHERE id = @id")
       .run({ ...expenseRow(input), id });
     setShares(id, input.split_all ? [] : input.share_ids);
   })();
@@ -565,6 +574,10 @@ export function setExpenseShares(id: number, memberIds: number[]) {
     db().prepare("UPDATE expenses SET split_all = 0 WHERE id = ?").run(id);
     setShares(id, memberIds);
   })();
+}
+
+export function setExpenseCleared(id: number, cleared: boolean) {
+  db().prepare("UPDATE expenses SET cleared = ? WHERE id = ?").run(cleared ? 1 : 0, id);
 }
 
 export function deleteExpense(id: number) {

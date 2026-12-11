@@ -209,7 +209,7 @@ function knownMembers(boardId: number, ids: unknown[]) {
 }
 
 export async function saveExpense(_prev: ExpenseFormState, form: FormData): Promise<ExpenseFormState> {
-  const { board, viewer } = await requireBoard();
+  const { board, viewer, me } = await requireBoard();
   const blocked = writeBlocked(viewer, board.id, "expenses");
   if (blocked) return { ok: false, error: blocked };
   const tripId = Number(form.get("trip_id"));
@@ -225,17 +225,20 @@ export async function saveExpense(_prev: ExpenseFormState, form: FormData): Prom
   const [payer_id] = knownMembers(board.id, [form.get("payer_id")].filter(Boolean));
   if (payer_id === undefined) return { ok: false, error: "เลือกคนที่จ่ายด้วยนะ" };
 
+  const paid_on = text(form, "paid_on", 10);
+  if (!paid_on || !DATE_RE.test(paid_on) || Number.isNaN(Date.parse(paid_on))) return { ok: false, error: "เลือกวันที่จ่ายด้วยนะ" };
+
   const split_all = form.get("split_all") === "1";
   const share_ids = knownMembers(board.id, form.getAll("share_ids"));
   if (!split_all && share_ids.length === 0) return { ok: false, error: "เลือกคนที่หารอย่างน้อย 1 คน" };
 
-  const input = { title, amount, payer_id, split_all, share_ids };
+  const input = { title, amount, payer_id, split_all, share_ids, paid_on };
   const id = Number(form.get("id"));
   if (id) {
     if (store.getExpense(id)?.trip_id !== tripId) return { ok: false, error: "ไม่พบรายการนี้ — ลองรีเฟรชหน้า" };
     store.updateExpense(id, input);
   } else {
-    store.createExpense(tripId, input);
+    store.createExpense(tripId, input, me.id);
   }
 
   revalidateExpenses(tripId);
@@ -251,6 +254,16 @@ export async function setExpenseShares(id: number, memberIds: number[]) {
   const ids = knownMembers(board.id, memberIds);
   if (ids.length === 0) return; // keep at least one sharer; the UI blocks this too
   store.setExpenseShares(id, ids);
+  revalidateExpenses(e.trip_id);
+}
+
+/** Clear one expense (already paid back separately): it stays on the list but isn't split any more. */
+export async function setExpenseCleared(id: number, cleared: boolean) {
+  const { board, viewer } = await requireBoard();
+  if (writeBlocked(viewer, board.id, "expenses")) return;
+  const e = store.getExpense(id);
+  if (!e || !store.getTrip(e.trip_id, board.id)) return;
+  store.setExpenseCleared(id, cleared);
   revalidateExpenses(e.trip_id);
 }
 

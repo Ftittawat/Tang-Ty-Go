@@ -7,7 +7,7 @@ import { closeBtn, dangerBtn, ghostBtn, inputCls, labelCls, MemberChip, primaryB
 import {
   amountInput, EXPENSE_TITLE_MAX, formatBaht, parseAmount, splitAmount, type Expense,
 } from "@/lib/expenses";
-import type { Member } from "@/lib/trips";
+import { localISO, type Member } from "@/lib/trips";
 
 const PAYER_KEY = "tg_payer_id";
 
@@ -21,17 +21,19 @@ function rememberedPayer(choices: Member[]) {
 }
 
 export function ExpenseDialog({
-  tripId, expense, choices, pool, onClose, onAgain,
+  tripId, expense, defaultPaidOn, choices, pool, onClose, onAgain,
 }: {
   tripId: number;
   expense: Expense | null;
+  /** Date to start a new expense with (the previous one's after "เพิ่มต่อ"); today if not given. */
+  defaultPaidOn?: string;
   /** People shown as chips: the trip's people plus anyone already on this expense. */
   choices: Member[];
   /** Who "หารเท่าทุกคน" means. */
   pool: number[];
   onClose: () => void;
   /** Saved with "บันทึก + เพิ่มต่อ": parent opens a fresh dialog. */
-  onAgain: () => void;
+  onAgain: (paidOn: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const again = useRef(false);
@@ -42,6 +44,11 @@ export function ExpenseDialog({
   const [splitAll, setSplitAll] = useState(expense?.split_all ?? true);
   const [sharers, setSharers] = useState<number[]>(() => (expense && !expense.split_all ? expense.share_ids : pool));
   const [amountText, setAmountText] = useState(expense ? amountInput(expense.amount) : "");
+
+  // Older bills have no paid date: suggest the day they were added.
+  const [paidOn, setPaidOn] = useState(() =>
+    expense ? (expense.paid_on ?? localISO(new Date(expense.created_at))) : (defaultPaidOn ?? localISO(new Date())),
+  );
 
   const toggle = (id: number) => setSharers((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const allTicked = choices.every((m) => sharers.includes(m.id));
@@ -57,9 +64,9 @@ export function ExpenseDialog({
 
   useEffect(() => {
     if (!state?.ok) return;
-    if (again.current) onAgain();
+    if (again.current) onAgain(paidOn);
     else onClose();
-  }, [state, onClose, onAgain]);
+  }, [state, onClose, onAgain, paidOn]);
 
   // Submit manually instead of <form action>: React resets uncontrolled fields after an action,
   // which would wipe what the user typed when validation fails.
@@ -125,6 +132,13 @@ export function ExpenseDialog({
                 className={`${inputCls} text-right tabular-nums`}
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="paid_on" className={labelCls}>
+              วันที่จ่าย <span className="text-rose-500">*</span>
+            </label>
+            <input id="paid_on" name="paid_on" type="date" required value={paidOn} onChange={(e) => setPaidOn(e.target.value)} className={inputCls} />
           </div>
 
           {choices.length === 0 ? (

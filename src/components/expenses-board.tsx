@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useCallback, useMemo, useOptimistic, useState } from "react";
-import { setExpenseShares, setSettled } from "@/app/actions";
+import { setExpenseCleared, setExpenseShares, setSettled } from "@/app/actions";
 import { AppHeader, PageTitle } from "@/components/app-nav";
 import { CheckIcon, CopyIcon, ExclamationIcon, PlusIcon } from "@/components/icons";
 import { ExpenseDialog } from "@/components/expense-dialog";
@@ -9,7 +9,7 @@ import { Avatar, ghostBtn, pageCls, primaryBtn, surfaceCls } from "@/components/
 import { formatBaht, settle, sharersOf, splitAmount, splitPool, type Balance, type Expense } from "@/lib/expenses";
 import { categoryOf, formatDateRange, type Member, type Trip } from "@/lib/trips";
 
-type DialogState = { expense: Expense | null; n: number } | null;
+type DialogState = { expense: Expense | null; n: number; paidOn?: string } | null;
 
 function Net({ net }: { net: number }) {
   if (net > 0) return <span className="font-semibold text-[#248a3d]">ได้คืน ฿{formatBaht(net)}</span>;
@@ -25,8 +25,8 @@ export function ExpensesBoard({
   expenses: Expense[];
   settled: number[];
 }) {
-  const [rows, applyShares] = useOptimistic(expenses, (cur, u: { id: number; share_ids: number[] }) =>
-    cur.map((e) => (e.id === u.id ? { ...e, split_all: false, share_ids: u.share_ids } : e)),
+  const [rows, applyChange] = useOptimistic(expenses, (cur, u: { id: number } & Partial<Expense>) =>
+    cur.map((e) => (e.id === u.id ? { ...e, ...u } : e)),
   );
   const [done, applySettled] = useOptimistic(settled, (cur, u: { id: number; on: boolean }) =>
     u.on ? [...cur, u.id] : cur.filter((x) => x !== u.id),
@@ -50,6 +50,7 @@ export function ExpensesBoard({
   }, [pool, rows, names]);
 
   const result = useMemo(() => settle(rows, pool), [rows, pool]);
+  const toSplit = result.total - result.cleared;
   const balanceOf = useMemo(() => new Map(result.balances.map((b) => [b.member_id, b])), [result]);
   const balances = columns.map((id) => balanceOf.get(id)).filter((b): b is Balance => !!b);
 
@@ -58,8 +59,15 @@ export function ExpensesBoard({
     const next = cur.includes(memberId) ? cur.filter((x) => x !== memberId) : [...cur, memberId];
     if (next.length === 0) return alert("ต้องมีคนหารอย่างน้อย 1 คน — ถ้าไม่ใช้รายการนี้แล้ว ให้กดที่ชื่อรายการแล้วลบ");
     startTransition(async () => {
-      applyShares({ id: e.id, share_ids: next });
+      applyChange({ id: e.id, split_all: false, share_ids: next });
       await setExpenseShares(e.id, next);
+    });
+  };
+
+  const toggleCleared = (e: Expense) => {
+    startTransition(async () => {
+      applyChange({ id: e.id, cleared: !e.cleared });
+      await setExpenseCleared(e.id, !e.cleared);
     });
   };
 
@@ -74,6 +82,7 @@ export function ExpensesBoard({
   const copySummary = async () => {
     const lines = [
       `💸 ${trip.title} — รวม ฿${formatBaht(result.total)}`,
+      ...(result.cleared > 0 ? [`เคลียร์ไปแล้ว ฿${formatBaht(result.cleared)} · เหลือหาร ฿${formatBaht(toSplit)}`] : []),
       "",
       ...balances.map((b) => `${nameOf(b.member_id)}: จ่ายไป ฿${formatBaht(b.paid)} / ส่วนของตัวเอง ฿${formatBaht(b.owed)}`),
       "",
@@ -92,7 +101,7 @@ export function ExpensesBoard({
   };
 
   const closeDialog = useCallback(() => setDialog(null), []);
-  const addAnother = useCallback(() => setDialog((d) => ({ expense: null, n: (d?.n ?? 0) + 1 })), []);
+  const addAnother = useCallback((paidOn: string) => setDialog((d) => ({ expense: null, n: (d?.n ?? 0) + 1, paidOn })), []);
 
   const dialogChoices = (e: Expense | null) => {
     const ids = new Set(pool);
@@ -127,6 +136,7 @@ export function ExpensesBoard({
             <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 size-40 rounded-full bg-[#34c759]/35 blur-3xl" />
             <p className="relative text-xs font-semibold text-[#1e7a34]">ยอดรวม</p>
             <p className="relative mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-3xl">฿{formatBaht(result.total)}</p>
+            {result.cleared > 0 && <p className="relative mt-0.5 text-xs text-slate-600 tabular-nums">เหลือหาร ฿{formatBaht(toSplit)}</p>}
           </div>
           <div className={`${surfaceCls} p-3 sm:p-5`}>
             <p className="text-xs text-slate-500">รายการ</p>
@@ -150,7 +160,7 @@ export function ExpensesBoard({
           <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
             <section className={`${surfaceCls} min-w-0`}>
               <h2 className="px-5 pt-5 text-[17px] font-semibold">สรุปยอดแต่ละคน</h2>
-              <p className="px-5 text-sm text-slate-500">ติ๊ก “เคลียร์แล้ว” เมื่อโอนเงินกันเรียบร้อย</p>
+              <p className="px-5 text-sm text-slate-500">ยอดสุทธิปัดเป็นบาทเต็ม คนที่สำรองจ่ายไม่ได้คืนน้อยกว่าที่ออกไป · ติ๊ก “เคลียร์” เมื่อโอนกันเรียบร้อย</p>
               <div className="overflow-x-auto px-2 pb-2">
                 <table className="mt-2 w-full text-sm">
                   <thead>
@@ -236,7 +246,7 @@ export function ExpensesBoard({
             <h2 className="text-[17px] font-semibold">รายการค่าใช้จ่าย</h2>
             <span className="text-sm text-slate-400">({rows.length})</span>
           </div>
-          <p className="px-5 text-sm text-slate-500">ติ๊กช่องชื่อเพื่อเลือกว่าใครหารรายการไหน · กดชื่อรายการเพื่อแก้ไข</p>
+          <p className="px-5 text-sm text-slate-500">กดวงกลมหน้ารายการเมื่อเคลียร์แล้ว จะไม่นำมาหาร · ติ๊กช่องชื่อเพื่อเลือกว่าใครหาร · กดชื่อรายการเพื่อแก้ไข</p>
 
           {rows.length === 0 ? (
             <div className="m-5 rounded-2xl border border-dashed border-black/10 px-4 py-10 text-center">
@@ -250,7 +260,7 @@ export function ExpensesBoard({
               <table className="w-full border-separate border-spacing-0 text-sm">
                 <thead>
                   <tr className="text-xs text-slate-500">
-                    <th className="sticky left-0 z-10 min-w-40 border-b border-slate-200 bg-white px-4 py-2 text-left font-medium sm:min-w-56">รายการ</th>
+                    <th className="sticky left-0 z-10 min-w-52 border-b border-slate-200 bg-white px-4 py-2 text-left font-medium sm:min-w-64">รายการ</th>
                     <th className="border-b border-slate-200 px-3 py-2 text-right font-medium">จำนวน</th>
                     {columns.map((id) => (
                       <th key={id} className="border-b border-slate-200 px-1 py-2 font-medium">
@@ -272,15 +282,34 @@ export function ExpensesBoard({
                     return (
                       <tr key={e.id} className="group">
                         <td className="sticky left-0 z-10 border-b border-slate-100 bg-white px-4 py-2 group-hover:bg-slate-50">
-                          <button onClick={() => setDialog({ expense: e, n: 0 })} className="block w-full text-left">
-                            <span className="block font-medium hover:text-sky-600">{e.title}</span>
-                            <span className="flex items-center gap-1 text-xs text-slate-500">
-                              {payer ? <>จ่ายโดย <span className="font-medium text-slate-700">{payer}</span></> : <span className="text-amber-700">ยังไม่ระบุคนจ่าย</span>}
-                              {e.split_all && <span className="rounded-full bg-sky-600/10 px-1.5 text-[10px] font-medium text-sky-700">หารทุกคน</span>}
-                            </span>
-                          </button>
+                          <div className="flex items-start gap-2.5">
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={e.cleared}
+                              onClick={() => toggleCleared(e)}
+                              aria-label={`เคลียร์รายการ ${e.title}`}
+                              title={e.cleared ? "เคลียร์แล้ว ไม่นำมาหาร — กดเพื่อนำกลับมาหาร" : "เคลียร์รายการนี้ ไม่ต้องนำมาหาร"}
+                              className="-m-2 shrink-0 p-2"
+                            >
+                              <span className={`flex size-5 items-center justify-center rounded-full ring-1 transition ${e.cleared ? "bg-[#34c759] text-white ring-[#34c759]" : "text-transparent ring-slate-300 hover:ring-[#34c759]"}`}>
+                                <CheckIcon className="size-3.5" />
+                              </span>
+                            </button>
+                            <button onClick={() => setDialog({ expense: e, n: 0 })} className="min-w-0 flex-1 text-left">
+                              <span className={`block font-medium wrap-anywhere hover:text-sky-600 ${e.cleared ? "text-slate-400 line-through" : ""}`}>{e.title}</span>
+                              <span className="flex flex-wrap items-center gap-x-1 text-xs text-slate-500">
+                                {payer ? <span>จ่ายโดย <span className="font-medium text-slate-700">{payer}</span></span> : <span className="text-amber-700">ยังไม่ระบุคนจ่าย</span>}
+                                {e.paid_on && <span>· {formatDateRange(e.paid_on, null)}</span>}
+                                {e.cleared
+                                  ? <span className="rounded-full bg-[#34c759]/12 px-1.5 text-[10px] font-medium text-[#248a3d]">เคลียร์แล้ว</span>
+                                  : e.split_all && <span className="rounded-full bg-sky-600/10 px-1.5 text-[10px] font-medium text-sky-700">หารทุกคน</span>}
+                              </span>
+                              {nameOf(e.created_by) && <span className="block text-xs text-slate-400">เพิ่มบิลโดย {nameOf(e.created_by)}</span>}
+                            </button>
+                          </div>
                         </td>
-                        <td className="border-b border-slate-100 px-3 py-2 text-right font-medium tabular-nums group-hover:bg-slate-50">
+                        <td className={`border-b border-slate-100 px-3 py-2 text-right font-medium tabular-nums group-hover:bg-slate-50 ${e.cleared ? "text-slate-400" : ""}`}>
                           {formatBaht(e.amount)}
                         </td>
                         {columns.map((id) => (
@@ -288,10 +317,11 @@ export function ExpensesBoard({
                             <input
                               type="checkbox"
                               checked={parts.has(id)}
+                              disabled={e.cleared}
                               onChange={() => toggleShare(e, id)}
                               aria-label={`${nameOf(id)} หาร ${e.title}`}
                               title={parts.has(id) ? `฿${formatBaht(parts.get(id)!)}` : undefined}
-                              className="size-4 accent-[#007aff]"
+                              className="size-4 accent-[#007aff] disabled:opacity-40"
                             />
                           </td>
                         ))}
@@ -305,8 +335,8 @@ export function ExpensesBoard({
                 </tbody>
                 <tfoot>
                   <tr className="font-semibold">
-                    <td className="sticky left-0 z-10 bg-slate-50 px-4 py-2.5">รวม</td>
-                    <td className="bg-slate-50 px-3 py-2.5 text-right tabular-nums">{formatBaht(result.total)}</td>
+                    <td className="sticky left-0 z-10 bg-slate-50 px-4 py-2.5">{result.cleared > 0 ? "เหลือหาร" : "รวม"}</td>
+                    <td className="bg-slate-50 px-3 py-2.5 text-right tabular-nums">{formatBaht(toSplit)}</td>
                     {columns.map((id) => (
                       <td key={id} className="bg-slate-50 px-1 py-2.5 text-center text-xs tabular-nums" title={`ส่วนของ ${nameOf(id)}`}>
                         {formatBaht(balanceOf.get(id)?.owed ?? 0)}
@@ -326,6 +356,7 @@ export function ExpensesBoard({
           key={`${dialog.expense?.id ?? "new"}-${dialog.n}`}
           tripId={trip.id}
           expense={dialog.expense}
+          defaultPaidOn={dialog.paidOn}
           choices={dialogChoices(dialog.expense)}
           pool={pool}
           onClose={closeDialog}
