@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { deleteItem, deletePlan, moveItem } from "@/app/plan-actions";
 import { AppHeader, PageTitle } from "@/components/app-nav";
-import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, ChevronRightIcon, ClockIcon, EllipsisIcon, MapPinIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, CheckIcon, ChevronRightIcon, ClockIcon, EllipsisIcon, LinkIcon, MapPinIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { Modal } from "@/components/modal";
 import { PlanForm } from "@/components/plan-form";
 import { PlanItemForm, type ItemDraft } from "@/components/plan-item-form";
@@ -179,6 +179,26 @@ function TravelRow({
   );
 }
 
+/** Copies the plan's link. Phones only show the icon, which turns into a green check once copied. */
+function CopyLinkButton({ plan }: { plan: Plan }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/plans/${plan.id}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      alert("คัดลอกไม่ได้ — เบราว์เซอร์ไม่อนุญาต");
+    }
+  };
+  return (
+    <button type="button" onClick={copy} title="คัดลอกลิงก์ของแผน" className={`${ghostBtn} max-sm:px-2.5`}>
+      {copied ? <CheckIcon className="size-4 text-[#248a3d]" /> : <LinkIcon className="size-4" />}
+      <span className="max-sm:sr-only" aria-live="polite">{copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}</span>
+    </button>
+  );
+}
+
 function Connector({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex gap-2 sm:gap-3">
@@ -233,7 +253,7 @@ export function PlanEditor({
                 {first ? `${first}${last ? ` – ${last}` : ""}` : "ยังไม่กำหนดวัน"} · {plan.day_count} วัน
               </span>
             }
-            actions={<button onClick={() => setEditingPlan(true)} className={`${ghostBtn} max-sm:px-2.5`} aria-label="แก้ไขแผน"><PencilIcon className="size-4" /><span className="max-sm:hidden">แก้ไขแผน</span></button>}
+            actions={<><CopyLinkButton plan={plan} /><button onClick={() => setEditingPlan(true)} className={`${ghostBtn} max-sm:px-2.5`} aria-label="แก้ไขแผน"><PencilIcon className="size-4" /><span className="max-sm:hidden">แก้ไขแผน</span></button></>}
           />
 
           {trip && (
