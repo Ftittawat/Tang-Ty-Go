@@ -8,7 +8,7 @@ import { Switch } from "@/components/back-office";
 import { PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { Modal, useModalClose } from "@/components/modal";
 import { Avatar, dangerBtn, ghostBtn, inputCls, labelCls, primaryBtn, surfaceCls } from "@/components/ui";
-import { DRAW_EXAMPLES_MAX, DRAW_LABEL_MAX, drawnAt, type DrawName, type DrawPrompt } from "@/lib/draw";
+import { DRAW_LABEL_MAX, drawnAt, type DrawName, type DrawPrompt } from "@/lib/draw";
 
 const smallBtn = "px-2.5 py-1.5 text-xs";
 
@@ -67,14 +67,13 @@ function Confirm({ children, label, onConfirm }: { children: ReactNode; label: s
 function PromptForm({ prompt }: { prompt: DrawPrompt }) {
   const close = useModalClose();
   const [label, setLabel] = useState(prompt.label);
-  const [examples, setExamples] = useState(prompt.examples);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     start(async () => {
-      const err = await saveDrawPrompt(prompt.id, label, examples);
+      const err = await saveDrawPrompt(prompt.id, label);
       setError(err);
       if (!err) close();
     });
@@ -85,10 +84,6 @@ function PromptForm({ prompt }: { prompt: DrawPrompt }) {
       <div>
         <label htmlFor="prompt-label" className={labelCls}>ลงท้ายด้วย</label>
         <input id="prompt-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={DRAW_LABEL_MAX} autoFocus className={inputCls} />
-      </div>
-      <div>
-        <label htmlFor="prompt-examples" className={labelCls}>ตัวอย่าง (ไม่บังคับ)</label>
-        <input id="prompt-examples" value={examples} onChange={(e) => setExamples(e.target.value)} maxLength={DRAW_EXAMPLES_MAX} className={inputCls} />
       </div>
       {prompt.used > 0 && <p className="text-xs text-slate-500">คนที่สุ่มได้ข้อนี้ไปแล้วจะยังเห็นข้อความเดิม</p>}
       {error && <p className="text-sm text-rose-600">{error}</p>}
@@ -110,7 +105,7 @@ function PromptRow({ prompt, onEdit }: { prompt: DrawPrompt; onEdit: () => void 
           {prompt.label}
           {prompt.used > 0 && <span className="ml-2 text-xs font-normal text-slate-500">ถูกสุ่มแล้ว {prompt.used} คน</span>}
         </p>
-        {prompt.examples && <p className="text-sm text-slate-500">{prompt.examples}</p>}
+        {prompt.letters && <p className="text-sm text-slate-500">{prompt.letters}</p>}
       </div>
       <button onClick={onEdit} aria-label={`แก้ไข ${prompt.label}`} className={`${ghostBtn} ${smallBtn}`}>
         <PencilIcon className="size-3.5" />แก้ไข

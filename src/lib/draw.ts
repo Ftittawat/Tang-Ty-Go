@@ -12,7 +12,6 @@ export type DrawPrompt = {
   label: string;
   /** Which letters count, for final-consonant groups. */
   letters: string | null;
-  examples: string;
   enabled: boolean;
   /** How many names currently hold it. */
   used: number;
@@ -23,49 +22,51 @@ export type DrawResult = {
   kind: PromptKind;
   label: string;
   letters: string | null;
-  examples: string;
   drawn_at: string;
 };
 
+/** Owner only: results must not reach the public page. */
 export type DrawName = { id: number; name: string; result: DrawResult | null };
+
+/** What the public page gets: names that can still draw. */
+export type WaitingName = { id: number; name: string };
 
 export const DRAW_NAME_MAX = 40;
 export const DRAW_LABEL_MAX = 40;
-export const DRAW_EXAMPLES_MAX = 120;
 
-const vowel = (label: string, examples: string) => ({ kind: "vowel" as const, label, letters: null, examples });
-const final = (label: string, letters: string, examples: string) => ({ kind: "final" as const, label, letters, examples });
+const vowel = (label: string) => ({ kind: "vowel" as const, label, letters: null });
+const final = (label: string, letters: string) => ({ kind: "final" as const, label, letters });
 
 /** Filled in once, the first time the table is empty; after that the owner's edits win. */
-export const DEFAULT_PROMPTS: Pick<DrawPrompt, "kind" | "label" | "letters" | "examples">[] = [
-  vowel("สระอา", "ตุ๊กตา, นาฬิกา"),
-  vowel("สระอี", "เก้าอี้, สมุดระบายสี"),
-  vowel("สระอือ", "หนังสือ, ถุงมือ"),
-  vowel("สระอู", "ต่างหู, สบู่"),
-  vowel("สระแอ", "กาแฟ, ตุ๊กตาแคร์แบร์"),
-  vowel("สระโอ", "เลโก้, โยโย่"),
-  vowel("สระออ", "หม้อ, หมอนรองคอ"),
-  vowel("สระเออ", "โปสเตอร์, สติกเกอร์"),
-  vowel("สระเอือ", "เสื้อ, ตุ๊กตาเสือ"),
-  vowel("สระอัว", "ถั่ว, ตุ๊กตาวัว"),
-  vowel("สระไอ / ใอ", "ดอกไม้, โคมไฟ"),
-  vowel("สระเอา", "กระเป๋า, รองเท้า"),
-  vowel("สระอำ", "แก้วน้ำ, กระบอกน้ำ"),
-  vowel("สระอะ", "กระทะ, หนังสือธรรมะ"),
-  vowel("สระอิ", "โมจิ, กะทิ"),
-  vowel("สระอุ", "ไดฟุกุ, หนังสือซูโดกุ"),
-  vowel("สระเอ", "สเปรย์, แก้วลาเต้"),
-  vowel("สระเอีย", "เบียร์, เสื้อเชียร์"),
-  vowel("สระแอะ", "ตุ๊กตาแกะ, ตุ๊กตาแพะ"),
-  vowel("สระโอะ", "โต๊ะ, ผ้าปูโต๊ะ"),
-  final("แม่กก", "ก ข ค ฆ", "หมวก, กระบอก, ลิปสติก"),
-  final("แม่กง", "ง", "กล้อง, กางเกง, กระถาง"),
-  final("แม่กน", "น ณ ญ ร ล ฬ", "หมอน, แว่น, เทียน, ฟุตบอล"),
-  final("แม่กม", "ม", "ร่ม, น้ำหอม, ครีม"),
-  final("แม่กด", "ด ต จ ช ซ ฎ ฏ ฐ ฑ ฒ ถ ท ธ ศ ษ ส", "ขวด, เสื้อยืด, กระดาษ, ช็อกโกแลต"),
-  final("แม่กบ", "บ ป พ ฟ ภ", "ตะเกียบ, กรอบรูป, เก้าอี้พับ"),
-  final("แม่เกย", "ย", "สร้อย, ไฟฉาย, ถ้วย"),
-  final("แม่เกอว", "ว", "แก้ว, ข้าว, ตุ๊กตาแมว"),
+export const DEFAULT_PROMPTS: Pick<DrawPrompt, "kind" | "label" | "letters">[] = [
+  vowel("สระอา"),
+  vowel("สระอี"),
+  vowel("สระอือ"),
+  vowel("สระอู"),
+  vowel("สระแอ"),
+  vowel("สระโอ"),
+  vowel("สระออ"),
+  vowel("สระเออ"),
+  vowel("สระเอือ"),
+  vowel("สระอัว"),
+  vowel("สระไอ / ใอ"),
+  vowel("สระเอา"),
+  vowel("สระอำ"),
+  vowel("สระอะ"),
+  vowel("สระอิ"),
+  vowel("สระอุ"),
+  vowel("สระเอ"),
+  vowel("สระเอีย"),
+  vowel("สระแอะ"),
+  vowel("สระโอะ"),
+  final("แม่กก", "ก ข ค ฆ"),
+  final("แม่กง", "ง"),
+  final("แม่กน", "น ณ ญ ร ล ฬ"),
+  final("แม่กม", "ม"),
+  final("แม่กด", "ด ต จ ช ซ ฎ ฏ ฐ ฑ ฒ ถ ท ธ ศ ษ ส"),
+  final("แม่กบ", "บ ป พ ฟ ภ"),
+  final("แม่เกย", "ย"),
+  final("แม่เกอว", "ว"),
 ];
 
 /** Fixed time zone, so the server (UTC in Docker) and the browser render the same text. */

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { globalFeatures } from "@/lib/back-office-store";
-import { DRAW_EXAMPLES_MAX, DRAW_LABEL_MAX, DRAW_NAME_MAX, type DrawResult } from "@/lib/draw";
+import { DRAW_LABEL_MAX, DRAW_NAME_MAX, type DrawResult } from "@/lib/draw";
 import * as store from "@/lib/draw-store";
 import { MAINTENANCE_MESSAGE } from "@/lib/features";
 import { getViewer, requireOwner } from "@/lib/viewer";
@@ -16,7 +16,7 @@ const clean = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
 
 const DRAW_ERRORS = {
   unknown: "ไม่พบชื่อนี้ อาจถูกลบไปแล้ว",
-  already: "ชื่อนี้สุ่มไปแล้ว ดูผลได้ในประวัติ",
+  already: "ชื่อนี้สุ่มไปแล้ว ถ้าลืมโจทย์หรือไม่ได้กดเอง บอกแอดมินนะ",
   empty: "ยังไม่มีโจทย์ให้สุ่ม บอกแอดมินเปิดโจทย์ก่อนนะ",
 };
 
@@ -67,14 +67,12 @@ export async function setDrawPromptEnabled(id: number, enabled: boolean) {
   refresh();
 }
 
-export async function saveDrawPrompt(id: number, rawLabel: string, rawExamples: string): Promise<string | null> {
+export async function saveDrawPrompt(id: number, rawLabel: string): Promise<string | null> {
   await requireOwner();
   const label = clean(rawLabel);
-  const examples = clean(rawExamples);
   if (!label) return "ใส่โจทย์ด้วยนะ";
   if (label.length > DRAW_LABEL_MAX) return `โจทย์ยาวเกิน ${DRAW_LABEL_MAX} ตัวอักษร`;
-  if (examples.length > DRAW_EXAMPLES_MAX) return `ตัวอย่างยาวเกิน ${DRAW_EXAMPLES_MAX} ตัวอักษร`;
-  if (!store.updatePrompt(Number(id), label, examples)) return "ไม่พบโจทย์นี้";
+  if (!store.updatePrompt(Number(id), label)) return "ไม่พบโจทย์นี้";
   refresh();
   return null;
 }
