@@ -3,11 +3,14 @@ import { isSystemAdmin, sessionFromHeaders } from "@/lib/auth";
 import { globalFeatures } from "@/lib/back-office-store";
 
 const MAINTENANCE_PATH = "/maintenance";
+/** Gift draw: open to anyone, no sign-in (still closed during maintenance). */
+const DRAW_PATH = "/draw";
 
 /**
  * 1. Maintenance (switched on in /back-office): everyone but the owner gets the full-screen
  *    maintenance page for every URL. /login stays open (outside the matcher) so the owner can sign in.
- * 2. Otherwise any signed-in Google account gets past here; pages decide which board (if any) they can see.
+ * 2. /draw is public.
+ * 3. Otherwise any signed-in Google account gets past here; pages decide which board (if any) they can see.
  */
 export async function proxy(request: NextRequest) {
   const session = await sessionFromHeaders(request.headers);
@@ -26,7 +29,7 @@ export async function proxy(request: NextRequest) {
   // Nothing to show there when maintenance is off (the owner may still open it to preview).
   if (pathname === MAINTENANCE_PATH && !owner) return NextResponse.redirect(new URL("/", request.url));
 
-  if (session) return NextResponse.next();
+  if (session || pathname === DRAW_PATH) return NextResponse.next();
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
