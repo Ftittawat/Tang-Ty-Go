@@ -21,6 +21,7 @@ const TABS = [
   { href: "/back-office/users", label: "ผู้ใช้", match: (p: string) => p.startsWith("/back-office/users") },
   { href: "/back-office/boards", label: "บอร์ด", match: (p: string) => p.startsWith("/back-office/boards") },
   { href: "/back-office/draw", label: "จับสลาก", match: (p: string) => p.startsWith("/back-office/draw") },
+  { href: "/back-office/bingo", label: "บิงโก", match: (p: string) => p.startsWith("/back-office/bingo") },
 ];
 
 export function BackOfficeNav() {
