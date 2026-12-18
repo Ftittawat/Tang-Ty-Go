@@ -1,11 +1,10 @@
 "use client";
 
-import { useOptimistic, useState, useTransition, type FormEvent } from "react";
+import { useOptimistic, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import {
   addDrawNames, deleteDrawName, resetDraw, resetDrawName, saveDrawPrompt, setDrawPromptEnabled,
 } from "@/app/draw-actions";
 import { Switch } from "@/components/back-office";
-import { Confirm } from "@/components/confirm";
 import { PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { Modal, useModalClose } from "@/components/modal";
 import { Avatar, dangerBtn, ghostBtn, inputCls, labelCls, primaryBtn, surfaceCls } from "@/components/ui";
@@ -41,6 +40,27 @@ function AddNames() {
         </button>
       </div>
     </form>
+  );
+}
+
+function Confirm({ children, label, onConfirm }: { children: ReactNode; label: string; onConfirm: () => Promise<void> }) {
+  const close = useModalClose();
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-4 px-5 py-4">
+      <p className="text-sm text-slate-600">{children}</p>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={close} className={ghostBtn}>ยกเลิก</button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => start(async () => { await onConfirm(); close(); })}
+          className={`${dangerBtn} bg-[#ff3b30] text-white hover:bg-[#d70015]`}
+        >
+          {label}
+        </button>
+      </div>
+    </div>
   );
 }
 
